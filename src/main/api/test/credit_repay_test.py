@@ -1,11 +1,11 @@
 import pytest
 from sqlalchemy.orm import Session
 
-from src.main.api.classes.api_manager import ApiManager
 from src.main.api.db.crud.credit_crud import CreditCrudDb as Credit
-from src.main.api.models.create_user_request import UserRole
+from src.main.api.models.create_account_response import CreateAccountResponse
+from src.main.api.models.create_user_request import CreateUserRequest
 from src.main.api.models.credit_repay_request import CreditRepayRequest
-from src.main.api.models.credit_request import CreditRequest
+from src.main.api.models.credit_response import CreditResponse
 
 
 class TestCreditRepay:
@@ -17,23 +17,15 @@ class TestCreditRepay:
             (10000.0, 10000.0)
         ]
     )
-    def test_credit_valid_repay(self, api_manager, create_user_request, credit_amount, repay_amount,
+    def test_credit_valid_repay(self, api_manager, create_credit_response, credit_amount: float, repay_amount: float,
                                 db_session: Session):
-        credit_user = create_user_request(role=UserRole.CREDIT)
-        account_response = api_manager.user_steps.create_account(credit_user)
-        credit_request = CreditRequest(
-            accountId=account_response.id,
-            amount=credit_amount,
-            termMonths=12
-        )
-        credit_response = api_manager.credit_steps.create_valid_credit(credit_user, credit_request)
-
+        user, account, credit = create_credit_response
         credit_repay_request = CreditRepayRequest(
-            creditId=credit_response.creditId,
-            accountId=account_response.id,
+            creditId=credit.creditId,
+            accountId=account.id,
             amount=repay_amount
         )
-        credit_repay_response = api_manager.credit_steps.credit_valid_repay(credit_user, credit_repay_request)
+        credit_repay_response = api_manager.credit_steps.credit_valid_repay(user, credit_repay_request)
         assert credit_repay_response.creditId == credit_repay_request.creditId
         assert credit_repay_response.amountDeposited == repay_amount
 
@@ -47,19 +39,13 @@ class TestCreditRepay:
             (10000.0, 11000.0)
         ]
     )
-    def test_credit_invalid_repay(self, api_manager: ApiManager, create_user_request, credit_amount, repay_amount):
-        credit_user = create_user_request(role=UserRole.CREDIT)
-        account_response = api_manager.user_steps.create_account(credit_user)
-        credit_request = CreditRequest(
-            accountId=account_response.id,
-            amount=credit_amount,
-            termMonths=12
-        )
-        credit_response = api_manager.credit_steps.create_valid_credit(credit_user, credit_request)
-
+    def test_credit_invalid_repay(self, api_manager, create_credit_response: tuple[
+        CreateUserRequest, CreateAccountResponse, CreditResponse], credit_amount: float, repay_amount: float,
+                                  db_session: Session):
+        user, account, credit = create_credit_response
         credit_repay_request = CreditRepayRequest(
-            creditId=credit_response.creditId,
-            accountId=account_response.id,
+            creditId=credit.creditId,
+            accountId=account.id,
             amount=repay_amount
         )
-        api_manager.credit_steps.credit_invalid_repay(credit_user, credit_repay_request)
+        api_manager.credit_steps.credit_invalid_repay(user, credit_repay_request)
